@@ -28,6 +28,8 @@ it('shows all eight providers before any lead arrives', async () => {
     serviceNames: ['Service 1', 'Service 3'],
     monthlyQuota: 10,
     remainingQuota: 10,
+    isSubscribed: false,
+    lastPaymentStatus: null,
     totalLeads: 0,
     matchingLeads: 0,
     leads: [],

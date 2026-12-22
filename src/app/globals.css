@@ -5,6 +5,10 @@
   --color-background: #f6f7f9;
   --color-surface: #ffffff;
   --color-border: #d9dee5;
+  --color-control-border: #7d8796;
+  --color-accent: #1d4ed8;
+  --color-success: #15803d;
+  --color-error: #b42318;
 }
 
 * {
@@ -17,4 +21,13 @@ body {
   background: var(--color-background);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
 }

@@ -1,4 +1,6 @@
+import type { PrismaClient } from '@/generated/prisma/client';
 import { createPrismaClient } from '@/lib/create-prisma-client';
+import { seedDatabase } from '../../prisma/seed-database';
 
 /** Never falls back to DATABASE_URL, because the tests delete data. */
 export function testDatabaseUrl(): string {
@@ -8,3 +10,9 @@ export function testDatabaseUrl(): string {
 }
 
 export const createTestDb = () => createPrismaClient(testDatabaseUrl());
+
+/** Returns the database to the state of a fresh installation. */
+export async function resetDatabase(db: PrismaClient): Promise<void> {
+  await db.$executeRaw`TRUNCATE services, providers RESTART IDENTITY CASCADE`;
+  await seedDatabase(db);
+}

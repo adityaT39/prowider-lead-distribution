@@ -2,16 +2,11 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { checkHealth } from '@/server/health';
 import { listProviders } from '@/server/providers';
 import { seedDatabase } from '../../prisma/seed-database';
-import { createTestDb } from './test-database';
+import { createTestDb, resetDatabase } from './test-database';
 
 const db = createTestDb();
 
-beforeEach(async () => {
-  await db.providerService.deleteMany();
-  await db.provider.deleteMany();
-  await db.service.deleteMany();
-  await seedDatabase(db);
-});
+beforeEach(() => resetDatabase(db));
 
 afterAll(() => db.$disconnect());
 

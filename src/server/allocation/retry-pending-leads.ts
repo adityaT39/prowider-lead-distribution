@@ -1,4 +1,5 @@
 import type { Lead, PrismaClient } from '@/generated/prisma/client';
+import { logger } from '@/lib/logger';
 import { inTransaction } from '../transaction';
 import { allocateLead } from './allocate-lead';
 
@@ -12,18 +13,30 @@ function retryLead(db: PrismaClient, leadId: number, now?: Date): Promise<Lead |
   });
 }
 
-/** Retries every pending lead, oldest first, and returns those that were still pending. */
-export async function retryPendingLeads(db: PrismaClient, now?: Date): Promise<Lead[]> {
+export interface RetrySummary {
+  allocated: number;
+  stillPending: number;
+  failed: number;
+}
+
+/** Retries every pending lead, oldest first. An error with one lead does not stop the others. */
+export async function retryPendingLeads(db: PrismaClient, now?: Date): Promise<RetrySummary> {
   const pending = await db.lead.findMany({
     where: { status: 'PENDING' },
     orderBy: { id: 'asc' },
     select: { id: true },
   });
 
-  const retried: Lead[] = [];
+  const summary: RetrySummary = { allocated: 0, stillPending: 0, failed: 0 };
   for (const { id } of pending) {
-    const lead = await retryLead(db, id, now);
-    if (lead) retried.push(lead);
+    try {
+      const lead = await retryLead(db, id, now);
+      if (lead?.status === 'ALLOCATED') summary.allocated++;
+      if (lead?.status === 'PENDING') summary.stillPending++;
+    } catch (error) {
+      summary.failed++;
+      logger.error('Pending lead could not be retried', { leadId: id, error });
+    }
   }
-  return retried;
+  return summary;
 }

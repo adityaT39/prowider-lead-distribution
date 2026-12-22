@@ -9,6 +9,13 @@ const db = createTestDb();
 const december = new Date('2026-12-15T06:00:00Z');
 const january = new Date('2027-01-01T06:00:00Z');
 
+/** The rules as the assignment states them, written out so that the tests do not trust the seed. */
+const allocationRules: Record<number, { mandatory: number[]; rotating: number[] }> = {
+  1: { mandatory: [1], rotating: [2, 3, 4] },
+  2: { mandatory: [5], rotating: [6, 7, 8] },
+  3: { mandatory: [1, 4], rotating: [2, 3, 5, 6, 7, 8] },
+};
+
 beforeEach(() => resetDatabase(db));
 afterAll(() => db.$disconnect());
 
@@ -42,9 +49,17 @@ async function leadsPerProvider(): Promise<number[]> {
 /** Checks the rules that must hold after any mix of requests. */
 async function expectConsistentData(): Promise<void> {
   const leads = await db.lead.findMany({ include: { assignments: true } });
-  for (const { status, assignments, pendingReason } of leads) {
-    expect(assignments).toHaveLength(status === 'ALLOCATED' ? 3 : 0);
-    expect(pendingReason === null).toBe(status === 'ALLOCATED');
+  for (const { serviceId, status, assignments, pendingReason } of leads) {
+    const { mandatory, rotating } = allocationRules[serviceId]!;
+    const providerIds = assignments.map(({ providerId }) => providerId);
+    const allocated = status === 'ALLOCATED';
+
+    expect(providerIds).toHaveLength(allocated ? 3 : 0);
+    expect(providerIds.filter((id) => mandatory.includes(id))).toHaveLength(
+      allocated ? mandatory.length : 0,
+    );
+    expect(providerIds.every((id) => [...mandatory, ...rotating].includes(id))).toBe(true);
+    expect(pendingReason === null).toBe(allocated);
   }
 
   const providers = await db.provider.findMany({ orderBy: { id: 'asc' } });
@@ -134,13 +149,56 @@ describe('quotas and pending leads', () => {
     const lead = await submit(2, 1);
     expect(lead.pendingReason).toBe('Mandatory provider unavailable: Provider 5 is inactive.');
 
-    expect(await retryPendingLeads(db, december)).toMatchObject([{ status: 'PENDING' }]);
+    expect(await retryPendingLeads(db, december)).toEqual({
+      allocated: 0,
+      stillPending: 1,
+      failed: 0,
+    });
 
     await db.provider.update({ where: { id: 5 }, data: { isActive: true } });
-    await Promise.all(Array.from({ length: 5 }, () => retryPendingLeads(db, december)));
+    expect(await retryPendingLeads(db, december)).toMatchObject({ allocated: 1 });
+    expect(await retryPendingLeads(db, december)).toMatchObject({ allocated: 0 });
 
     expect(await providersOf(lead.id)).toEqual([5, 6, 7]);
     await expectConsistentData();
+  });
+
+  it('assigns each pending lead once when several servers retry together', async () => {
+    await db.provider.update({ where: { id: 5 }, data: { isActive: false } });
+    await submitInTurn(2, 8);
+    await db.provider.update({ where: { id: 5 }, data: { isActive: true } });
+
+    const servers = Array.from({ length: 5 }, createTestDb);
+    await Promise.all(servers.map((server) => server.$connect()));
+    const summaries = await Promise.all(
+      servers.map((server) => retryPendingLeads(server, december)),
+    );
+    await Promise.all(servers.map((server) => server.$disconnect()));
+
+    expect(summaries.reduce((total, { allocated }) => total + allocated, 0)).toBe(8);
+    expect(summaries.every(({ failed }) => failed === 0)).toBe(true);
+    await expectConsistentData();
+  });
+
+  it('continues with the other pending leads when one fails', async () => {
+    await db.provider.updateMany({ where: { id: { in: [1, 5] } }, data: { isActive: false } });
+    await submit(1, 1);
+    const lead = await submit(2, 2);
+    await db.provider.updateMany({ data: { isActive: true } });
+
+    await db.$executeRaw`
+      ALTER TABLE lead_assignments ADD CONSTRAINT forced_failure CHECK (provider_id <> 1)`;
+    try {
+      expect(await retryPendingLeads(db, december)).toEqual({
+        allocated: 1,
+        stillPending: 0,
+        failed: 1,
+      });
+    } finally {
+      await db.$executeRaw`ALTER TABLE lead_assignments DROP CONSTRAINT forced_failure`;
+    }
+
+    expect(await providersOf(lead.id)).toEqual([5, 6, 7]);
   });
 });
 

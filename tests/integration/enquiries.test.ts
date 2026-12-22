@@ -1,17 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import type { Enquiry } from '@/lib/enquiry-schema';
 import { submitEnquiry } from '@/server/enquiries';
+import { makeEnquiry } from './make-enquiry';
 import { createTestDb, resetDatabase } from './test-database';
 
 const db = createTestDb();
 
-const enquiry: Enquiry = {
-  customerName: 'Asha Rao',
-  mobileNumber: '9999999999',
-  city: 'Pune',
-  serviceId: 1,
-  description: 'Two rooms to pack and move.',
-};
+const enquiry = { ...makeEnquiry(1), mobileNumber: '9999999999' };
 
 beforeEach(() => resetDatabase(db));
 afterAll(() => db.$disconnect());

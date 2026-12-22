@@ -98,11 +98,12 @@ model Lead {
 
 /// One lead delivered to one provider. The primary key stops a provider getting a lead twice.
 model LeadAssignment {
-  leadId     Int      @map("lead_id")
-  providerId Int      @map("provider_id")
-  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
-  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  provider   Provider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  leadId       Int           @map("lead_id")
+  providerId   Int           @map("provider_id")
+  assignedAt   DateTime      @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  lead         Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  provider     Provider      @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  notification Notification?
 
   @@id([leadId, providerId])
   @@index([providerId, assignedAt])
@@ -157,4 +158,37 @@ model PaymentEvent {
 
   @@index([paymentId])
   @@map("payment_events")
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  /// The last attempt failed. A retry sends it again.
+  FAILED
+
+  @@map("notification_status")
+}
+
+/// The email that tells a provider about one assignment. It is saved together with the assignment,
+/// so a failed email never loses a lead, and a retry never creates an assignment.
+model Notification {
+  leadId     Int                @map("lead_id")
+  providerId Int                @map("provider_id")
+  status     NotificationStatus @default(PENDING)
+  attempts   Int                @default(0)
+  lastError  String?            @map("last_error")
+  updatedAt  DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  assignment LeadAssignment     @relation(fields: [leadId, providerId], references: [leadId, providerId], onDelete: Cascade)
+
+  @@id([leadId, providerId])
+  @@index([status])
+  @@map("notifications")
+}
+
+/// The simulated mail server. The testing page can take it down to make notifications fail.
+model MailServer {
+  id     Int     @id @default(1)
+  isDown Boolean @default(false) @map("is_down")
+
+  @@map("mail_server")
 }

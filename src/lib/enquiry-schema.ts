@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isStorableText } from './storable-text';
 
 /** Reduces an Indian mobile number to ten digits, so +91 or spaces cannot bypass the duplicate rule. */
 export function normalizeMobileNumber(input: string): string {
@@ -10,7 +11,8 @@ const requiredText = (label: string, maxLength: number) =>
     .string(`Enter ${label}.`)
     .trim()
     .min(1, `Enter ${label}.`)
-    .max(maxLength, `Use at most ${maxLength} characters.`);
+    .max(maxLength, `Use at most ${maxLength} characters.`)
+    .refine(isStorableText, 'Remove the unreadable character.');
 
 /** Shared by the form and the API, so both apply the same rules. */
 export const enquirySchema = z.object({

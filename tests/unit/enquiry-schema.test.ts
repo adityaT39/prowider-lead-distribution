@@ -61,4 +61,8 @@ describe('enquirySchema', () => {
       customerName: 'Use at most 100 characters.',
     });
   });
+
+  it('rejects a character that PostgreSQL cannot store', () => {
+    expect(errorsFor({ city: 'Pu\0ne' })).toEqual({ city: 'Remove the unreadable character.' });
+  });
 });

@@ -155,6 +155,7 @@ describe('POST /api/webhook/payment-success', () => {
     const paymentId = await requestPayment();
 
     expect(await send({ id: 'evt_1', type: 'payment.unknown', paymentId })).toBe(400);
+    expect(await send(success(paymentId, 'evt\0'))).toBe(400);
     expect(await send(success('00000000-0000-4000-8000-000000000000'))).toBe(404);
     expect(await db.paymentEvent.count()).toBe(0);
   });

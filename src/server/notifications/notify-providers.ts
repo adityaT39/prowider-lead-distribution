@@ -19,7 +19,10 @@ function trySending(email: Email, isDown: boolean): string | null {
   }
 }
 
-/** Sends the unsent notifications of one lead and records the result of each. */
+/**
+ * Sends the unsent notifications of one lead and records the result of each. If saving the result
+ * fails after an email went out, a retry sends that email again: better twice than never.
+ */
 function sendForLead(db: PrismaClient, leadId: number): Promise<NotificationSummary> {
   return inTransaction(db, async (tx) => {
     // SKIP LOCKED leaves out emails that another request is sending right now.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isStorableText } from './storable-text';
 
 /** What the dashboard shows: the filters apply to every provider, and each has its own page. */
 export interface DashboardQuery {
@@ -32,8 +33,9 @@ export function parseDashboardQuery(params: URLSearchParams): DashboardQuery {
     const page = positiveInteger.safeParse(value);
     if (providerId && page.success) pages[Number(providerId)] = page.data;
   }
+  const search = (params.get('search') ?? '').trim().slice(0, 100);
   return {
-    search: (params.get('search') ?? '').trim().slice(0, 100),
+    search: isStorableText(search) ? search : '',
     serviceId: positiveInteger.safeParse(params.get('serviceId')).data ?? null,
     pages,
   };

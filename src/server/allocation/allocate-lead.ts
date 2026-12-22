@@ -57,7 +57,8 @@ async function countAgainstQuota(
 }
 
 /**
- * Delivers a pending lead to three providers, or records why it has to wait.
+ * Assigns a pending lead to three providers, or records why it has to wait. The notifications are
+ * only saved here. They are sent after the transaction, so a failed email cannot undo it.
  * It must run in a transaction, so that a failure leaves no partial allocation behind.
  */
 export async function allocateLead(tx: Transaction, lead: Lead, now = new Date()): Promise<Lead> {
@@ -71,9 +72,9 @@ export async function allocateLead(tx: Transaction, lead: Lead, now = new Date()
   }
 
   await countAgainstQuota(tx, choice.providerIds, month);
-  await tx.leadAssignment.createMany({
-    data: choice.providerIds.map((providerId) => ({ leadId: lead.id, providerId })),
-  });
+  const assignments = choice.providerIds.map((providerId) => ({ leadId: lead.id, providerId }));
+  await tx.leadAssignment.createMany({ data: assignments });
+  await tx.notification.createMany({ data: assignments });
   await tx.service.update({
     where: { id: lead.serviceId },
     data: { rotationPosition: choice.rotationPosition },

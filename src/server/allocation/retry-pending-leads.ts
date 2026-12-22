@@ -1,5 +1,6 @@
 import type { Lead, PrismaClient } from '@/generated/prisma/client';
 import { logger } from '@/lib/logger';
+import { notifyProviders } from '../notifications/notify-providers';
 import { inTransaction } from '../transaction';
 import { allocateLead } from './allocate-lead';
 
@@ -31,7 +32,10 @@ export async function retryPendingLeads(db: PrismaClient, now?: Date): Promise<R
   for (const { id } of pending) {
     try {
       const lead = await retryLead(db, id, now);
-      if (lead?.status === 'ALLOCATED') summary.allocated++;
+      if (lead?.status === 'ALLOCATED') {
+        summary.allocated++;
+        await notifyProviders(db, id);
+      }
       if (lead?.status === 'PENDING') summary.stillPending++;
     } catch (error) {
       summary.failed++;

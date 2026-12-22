@@ -5,6 +5,8 @@ delivered automatically to exactly three service providers.
 
 Built with Next.js, TypeScript, PostgreSQL and Prisma.
 
+**Live site:** https://prowider-lead-distribution-tau.vercel.app
+
 ## Run it locally
 
 You need Node.js 22.12 or later and Docker.
@@ -53,6 +55,6 @@ Pulling into `.env.local` would point local development at the live database, so
 1. Every pull request runs formatting, lint, type, unit, integration and browser checks, a
    production build, a dependency audit and a secret scan.
 2. Merging to `main` makes Vercel apply the migrations, seed missing rows, build and deploy.
-3. When the deployment finishes, a smoke test runs against the live site.
+3. A smoke test waits until the live site runs the new commit, then checks its pages and database.
 
 Only production is deployed, because previews would otherwise migrate the production database.

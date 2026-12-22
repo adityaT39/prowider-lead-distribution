@@ -80,8 +80,10 @@ jobs:
       - name: Prepare the database
         run: npm run db:deploy && npm run db:seed
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - name: Run the browser tests in the runner's own Chrome
+        run: npm run test:e2e
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

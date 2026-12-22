@@ -23,9 +23,11 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const result = await submitEnquiry(getDb(), parsed.data);
     switch (result.outcome) {
-      case 'created':
-        logger.info('Enquiry saved', { leadId: result.lead.id, serviceId: result.lead.serviceId });
-        return Response.json({ id: result.lead.id }, { status: 201 });
+      case 'created': {
+        const { id, serviceId, status, pendingReason } = result.lead;
+        logger.info('Enquiry saved', { leadId: id, serviceId, status, pendingReason });
+        return Response.json({ id, status }, { status: 201 });
+      }
       case 'duplicate':
         return fail(409, {
           message: 'This mobile number has already been used for an enquiry about this service.',

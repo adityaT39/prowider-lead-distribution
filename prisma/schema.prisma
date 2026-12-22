@@ -21,6 +21,7 @@ model Service {
   id        Int               @id
   name      String            @unique
   providers ProviderService[]
+  leads     Lead[]
 
   @@map("services")
 }
@@ -52,4 +53,22 @@ model ProviderService {
   @@unique([serviceId, rotationOrder])
   @@index([providerId])
   @@map("provider_services")
+}
+
+/// A customer enquiry for one service.
+model Lead {
+  id           Int      @id @default(autoincrement())
+  customerName String   @map("customer_name")
+  /// Ten digits without a country code, so one number is always stored the same way.
+  mobileNumber String   @map("mobile_number")
+  city         String
+  description  String
+  serviceId    Int      @map("service_id")
+  service      Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  /// The duplicate rule: one enquiry per mobile number and service.
+  @@unique([mobileNumber, serviceId])
+  @@index([serviceId])
+  @@map("leads")
 }

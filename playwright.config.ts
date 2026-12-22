@@ -14,7 +14,17 @@ export default defineConfig({
     // Lets a machine use an installed browser instead of Playwright's download.
     channel: process.env.PLAYWRIGHT_CHANNEL,
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'site', testIgnore: '**/test-tools.spec.ts', use: devices['Desktop Chrome'] },
+    {
+      // These tests use up quotas and stop emails, so they run one by one, after the others.
+      name: 'test-tools',
+      testMatch: '**/test-tools.spec.ts',
+      dependencies: ['site'],
+      workers: 1,
+      use: devices['Desktop Chrome'],
+    },
+  ],
   webServer: deployedUrl
     ? undefined
     : { command: 'npm run start', url: localUrl, reuseExistingServer: !process.env.CI },

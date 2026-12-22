@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 10
     services: &postgres
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: prowider
           POSTGRES_PASSWORD: prowider

@@ -1,0 +1,55 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// How a provider takes part in the allocation of a service's leads.
+enum AllocationRole {
+  /// Receives every lead of the service.
+  MANDATORY
+  /// Shares the remaining places with the other rotating providers.
+  ROTATING
+
+  @@map("allocation_role")
+}
+
+model Service {
+  id        Int               @id
+  name      String            @unique
+  providers ProviderService[]
+
+  @@map("services")
+}
+
+model Provider {
+  id           Int               @id
+  name         String            @unique
+  isActive     Boolean           @default(true) @map("is_active")
+  monthlyQuota Int               @default(10) @map("monthly_quota")
+  services     ProviderService[]
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("providers")
+}
+
+/// Which services a provider offers, and its allocation rule for each one.
+/// Keeping the rules in the database means they survive an application restart.
+model ProviderService {
+  serviceId     Int            @map("service_id")
+  providerId    Int            @map("provider_id")
+  role          AllocationRole
+  /// Place in the service's rotation. Null for mandatory providers.
+  rotationOrder Int?           @map("rotation_order")
+  service       Service        @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  provider      Provider       @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  @@id([serviceId, providerId])
+  @@unique([serviceId, rotationOrder])
+  @@index([providerId])
+  @@map("provider_services")
+}

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "ignoreCommand": "[ \"$VERCEL_ENV\" != \"production\" ]",
+  "buildCommand": "npm run db:deploy && npm run db:seed && npm run build"
+}

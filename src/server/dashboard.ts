@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@/generated/prisma/client';
+import type { PaymentStatus, Prisma, PrismaClient } from '@/generated/prisma/client';
 import type { DashboardQuery } from '@/lib/dashboard-query';
 import { quotaMonthOf, remainingQuotaIn } from './allocation/quota-month';
 
@@ -21,6 +21,9 @@ export interface DashboardProvider {
   serviceNames: string[];
   monthlyQuota: number;
   remainingQuota: number;
+  isSubscribed: boolean;
+  /** Status of the latest payment, or null when the provider never requested a subscription. */
+  lastPaymentStatus: PaymentStatus | null;
   /** Every lead ever received, whatever the filters are. */
   totalLeads: number;
   /** Leads that match the filters. `leads` holds one page of them, newest first. */
@@ -96,7 +99,10 @@ export async function loadDashboard(
   const [providers, totals, matches] = await Promise.all([
     db.provider.findMany({
       orderBy: { id: 'asc' },
-      include: { services: { orderBy: { serviceId: 'asc' }, include: { service: true } } },
+      include: {
+        services: { orderBy: { serviceId: 'asc' }, include: { service: true } },
+        payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
     }),
     countByProvider(db),
     countByProvider(db, filter),
@@ -114,6 +120,8 @@ export async function loadDashboard(
         serviceNames: provider.services.map(({ service }) => service.name),
         monthlyQuota: provider.monthlyQuota,
         remainingQuota: remainingQuotaIn(month, provider),
+        isSubscribed: provider.subscribedAt !== null,
+        lastPaymentStatus: provider.payments[0]?.status ?? null,
         totalLeads: totals.get(provider.id) ?? 0,
         matchingLeads: matchCount,
         leads: matchCount > 0 ? await listLeads(db, provider.id, filter, page) : [],

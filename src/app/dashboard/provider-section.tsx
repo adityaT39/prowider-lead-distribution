@@ -1,5 +1,6 @@
 import type { DashboardProvider } from '@/server/dashboard';
 import styles from './dashboard.module.css';
+import { Subscription } from './subscription';
 
 /** A fixed time zone, so the server and the browser always show the same text. */
 const indianTime = new Intl.DateTimeFormat('en-GB', {
@@ -44,6 +45,7 @@ export function ProviderSection({ provider, isFiltered, onPageChange }: Provider
           <dt>Remaining quota</dt>
           <dd>{provider.remainingQuota}</dd>
         </div>
+        <Subscription provider={provider} />
       </dl>
       {leads.length === 0 ? (
         <p className={styles.empty}>

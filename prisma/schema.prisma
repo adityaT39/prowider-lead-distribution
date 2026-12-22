@@ -37,8 +37,11 @@ model Provider {
   quotaUsed    Int               @default(0) @map("quota_used")
   /// Month that `quotaUsed` belongs to, as YYYY-MM. An earlier month means nothing is used yet.
   quotaMonth   String            @default("") @map("quota_month")
+  /// When the current subscription started. Null means the provider has never paid.
+  subscribedAt DateTime?         @map("subscribed_at") @db.Timestamptz(3)
   services     ProviderService[]
   assignments  LeadAssignment[]
+  payments     Payment[]
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -104,4 +107,54 @@ model LeadAssignment {
   @@id([leadId, providerId])
   @@index([providerId, assignedAt])
   @@map("lead_assignments")
+}
+
+enum PaymentStatus {
+  /// Requested. Only a signed webhook can settle it.
+  PENDING
+  SUCCEEDED
+  FAILED
+
+  @@map("payment_status")
+}
+
+/// One attempt by a provider to pay for a subscription.
+model Payment {
+  id            String         @id @default(uuid()) @db.Uuid
+  providerId    Int            @map("provider_id")
+  status        PaymentStatus  @default(PENDING)
+  failureReason String?        @map("failure_reason")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  settledAt     DateTime?      @map("settled_at") @db.Timestamptz(3)
+  provider      Provider       @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  events        PaymentEvent[]
+
+  @@index([providerId, createdAt])
+  @@map("payments")
+}
+
+/// What an accepted webhook event did.
+enum PaymentEventResult {
+  /// It settled the payment.
+  APPLIED
+  /// Another event had already settled the payment, so nothing changed.
+  IGNORED
+
+  @@map("payment_event_result")
+}
+
+/// History of signed webhook events. The primary key stops an event being processed twice.
+model PaymentEvent {
+  /// Id given by the payment gateway.
+  id         String             @id
+  paymentId  String             @map("payment_id") @db.Uuid
+  type       String
+  result     PaymentEventResult
+  /// How often the gateway sent this event. Repeats are counted and otherwise rejected.
+  deliveries Int                @default(1)
+  receivedAt DateTime           @default(now()) @map("received_at") @db.Timestamptz(3)
+  payment    Payment            @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@map("payment_events")
 }

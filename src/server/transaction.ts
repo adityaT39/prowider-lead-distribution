@@ -15,7 +15,7 @@ function isDeadlock(error: unknown): boolean {
  * limits are longer than Prisma's defaults of two and five seconds.
  *
  * PostgreSQL ends a deadlock by rolling back one of the transactions. That one runs again from the
- * start, so `work` must not have effects outside the database.
+ * start, so any effect of `work` outside the database can happen more than once.
  */
 export async function inTransaction<Result>(
   db: PrismaClient,

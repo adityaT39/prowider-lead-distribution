@@ -5,6 +5,7 @@ const LINKS = [
   { href: '/', label: 'Providers' },
   { href: '/request-service', label: 'Request a service' },
   { href: '/dashboard', label: 'Dashboard' },
+  { href: '/test-tools', label: 'Test tools' },
 ];
 
 export function SiteHeader() {

@@ -30,6 +30,24 @@ npm run dev                   # http://localhost:3000
 
 The integration tests delete data, so they only ever use `TEST_DATABASE_URL`.
 
+## Hosting
+
+The live database is PostgreSQL 18 on [Neon](https://neon.com), described in `neon.ts`. The Neon
+command line tool applies those settings and fetches the connection strings:
+
+```bash
+npx neon@latest link                       # choose the project and branch
+npx neon@latest deploy --no-env-pull       # apply neon.ts
+npx neon@latest env pull --file .env.neon  # save the connection strings, never committed
+```
+
+Pulling into `.env.local` would point local development at the live database, so use another file.
+
+| Variable                | Neon connection | Used by                  |
+| ----------------------- | --------------- | ------------------------ |
+| `DATABASE_URL`          | Pooled          | The application          |
+| `DATABASE_URL_UNPOOLED` | Direct          | Migrations (`db:deploy`) |
+
 ## Delivery pipeline
 
 1. Every pull request runs formatting, lint, type, unit, integration and browser checks, a

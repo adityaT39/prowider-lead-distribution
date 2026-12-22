@@ -30,4 +30,4 @@ jobs:
       - run: npm ci
       - name: Wait until this commit is live
         run: scripts/wait-for-deployment.sh "$BASE_URL" "$GITHUB_SHA"
-      - run: npm run test:e2e -- --grep @smoke
+      - run: npm run test:e2e

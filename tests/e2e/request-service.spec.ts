@@ -1,10 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
-/** A new number for every test, so runs never collide with earlier data. */
-const randomMobileNumber = () =>
-  `9${Math.floor(Math.random() * 1e9)
-    .toString()
-    .padStart(9, '0')}`;
+import { randomMobileNumber } from './random-mobile-number';
 
 async function fillForm(page: Page, mobileNumber: string, service: string) {
   await page.getByLabel('Customer name').fill('Asha Rao');

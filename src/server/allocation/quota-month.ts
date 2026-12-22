@@ -8,3 +8,15 @@ const monthInIndia = new Intl.DateTimeFormat('en-CA', {
 export function quotaMonthOf(date: Date): string {
   return monthInIndia.format(date);
 }
+
+interface ProviderQuota {
+  monthlyQuota: number;
+  quotaUsed: number;
+  quotaMonth: string;
+}
+
+/** Leads a provider can still receive in `month`. Use from an earlier month no longer counts. */
+export function remainingQuotaIn(month: string, provider: ProviderQuota): number {
+  const isCurrent = provider.quotaMonth >= month;
+  return provider.monthlyQuota - (isCurrent ? provider.quotaUsed : 0);
+}

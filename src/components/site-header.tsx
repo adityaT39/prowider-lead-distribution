@@ -4,6 +4,7 @@ import styles from './site-header.module.css';
 const LINKS = [
   { href: '/', label: 'Providers' },
   { href: '/request-service', label: 'Request a service' },
+  { href: '/dashboard', label: 'Dashboard' },
 ];
 
 export function SiteHeader() {

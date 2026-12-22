@@ -7,6 +7,9 @@ const localUrl = 'http://localhost:3000';
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: Boolean(process.env.CI),
+  // Only tests that change nothing may run against a deployed site. The rule is here, because the
+  // --grep option does not apply to the projects that another project depends on.
+  grep: deployedUrl ? /@smoke/ : undefined,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: deployedUrl ?? localUrl,

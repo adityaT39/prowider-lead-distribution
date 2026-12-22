@@ -18,10 +18,12 @@ enum AllocationRole {
 }
 
 model Service {
-  id        Int               @id
-  name      String            @unique
-  providers ProviderService[]
-  leads     Lead[]
+  id               Int               @id
+  name             String            @unique
+  /// `rotationOrder` of the rotating provider served last, so the next lead continues after it.
+  rotationPosition Int               @default(0) @map("rotation_position")
+  providers        ProviderService[]
+  leads            Lead[]
 
   @@map("services")
 }
@@ -31,7 +33,12 @@ model Provider {
   name         String            @unique
   isActive     Boolean           @default(true) @map("is_active")
   monthlyQuota Int               @default(10) @map("monthly_quota")
+  /// Leads counted against the quota in `quotaMonth`. A database check keeps it within the quota.
+  quotaUsed    Int               @default(0) @map("quota_used")
+  /// Month that `quotaUsed` belongs to, as YYYY-MM. An earlier month means nothing is used yet.
+  quotaMonth   String            @default("") @map("quota_month")
   services     ProviderService[]
+  assignments  LeadAssignment[]
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -55,20 +62,46 @@ model ProviderService {
   @@map("provider_services")
 }
 
+enum LeadStatus {
+  /// Saved, but not delivered. `pendingReason` says why.
+  PENDING
+  /// Delivered to exactly three providers.
+  ALLOCATED
+
+  @@map("lead_status")
+}
+
 /// A customer enquiry for one service.
 model Lead {
-  id           Int      @id @default(autoincrement())
-  customerName String   @map("customer_name")
+  id            Int              @id @default(autoincrement())
+  customerName  String           @map("customer_name")
   /// Ten digits without a country code, so one number is always stored the same way.
-  mobileNumber String   @map("mobile_number")
-  city         String
-  description  String
-  serviceId    Int      @map("service_id")
-  service      Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  mobileNumber  String           @map("mobile_number")
+  city          String
+  description   String
+  serviceId     Int              @map("service_id")
+  service       Service          @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  status        LeadStatus       @default(PENDING)
+  pendingReason String?          @default("Waiting for allocation.") @map("pending_reason")
+  assignments   LeadAssignment[]
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
 
   /// The duplicate rule: one enquiry per mobile number and service.
   @@unique([mobileNumber, serviceId])
   @@index([serviceId])
+  @@index([status])
   @@map("leads")
+}
+
+/// One lead delivered to one provider. The primary key stops a provider getting a lead twice.
+model LeadAssignment {
+  leadId     Int      @map("lead_id")
+  providerId Int      @map("provider_id")
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  provider   Provider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  @@id([leadId, providerId])
+  @@index([providerId, assignedAt])
+  @@map("lead_assignments")
 }

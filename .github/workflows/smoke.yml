@@ -1,33 +1,32 @@
 name: Production smoke test
 
-# Vercel reports each finished deployment to GitHub, which starts this workflow.
+# Vercel deploys every push to main. This checks that the new commit really went live and works.
 on:
-  deployment_status:
-  workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
 jobs:
   smoke:
     name: Test the live site
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.deployment_status.state == 'success' &&
-      startsWith(github.event.deployment.environment, 'Production'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Repository variable holding the public address of the live site.
-      BASE_URL: ${{ vars.PRODUCTION_URL }}
+      BASE_URL: https://prowider-lead-distribution-tau.vercel.app
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Check that the live address is configured
-        run: test -n "$BASE_URL" || { echo "::error::Set the PRODUCTION_URL repository variable."; exit 1; }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Wait until this commit is live
+        run: scripts/wait-for-deployment.sh "$BASE_URL" "$GITHUB_SHA"
       - run: npm run test:e2e -- --grep @smoke
